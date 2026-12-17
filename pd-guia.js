@@ -4,7 +4,7 @@
 // Aba 2: acha PDs que estao na pasta de outra conta e leva PD + Guia para a pasta certa.
 // Antes de gravar, abre tudo de novo e confere. Nunca substitui arquivo.
 (function () {
-  var HOST = 'rioprevidenciarjgovbr.sharepoint.com', SITE = '/sites/RPPag', VERSAO = '2.1.0';
+  var HOST = 'rioprevidenciarjgovbr.sharepoint.com', SITE = '/sites/RPPag', VERSAO = '2.1.1';
   var RAIZ = SITE + '/Shared Documents/Jurídico/Relatório 821';
   var BASE = RAIZ + '/Controle/Por Processo Judicial', DEST = RAIZ + '/RP';
   if (location.hostname !== HOST) { alert('Abra o SharePoint RP Pag (' + HOST + '), com seu login, e clique no botão de novo.'); return; }
@@ -35,9 +35,12 @@
   function cauda(nome) {
     var s = nome.replace(/\.pdf$/i, '').replace(/[\u2013\u2014]/g, '-'), m = RE_PROC.exec(s);
     var t = (m ? s.slice(m.index + m[0].length) : s).replace(/\(?\s*\bRP\s*\)/gi, ' ');
+    var marca = function (x) { return RE_PD.test(x) || /\bgu(ia|ai)s?(?![a-z])|compro/i.test(x); };
+    // "(06 2025 - R$ 9.000,00)" do processo: o que interessa vem depois dele
+    var gr = /^[\s\S]*\([^()]*(?:\d{4}|,\d{2})[^()]*\)/.exec(t), fim = gr ? t.slice(gr[0].length) : ''; if (gr && /20\d{2}/.test(fim) && marca(fim)) t = fim;
     for (var i = 0; i < 3; i++) t = t.replace(/\([^()]*\)/g, ' ');
     // parentese solto: so corta o comeco se a PD/Guia/Comprovante continuar no que sobra
-    var c = t.replace(/^.*\)/, ' '), marca = function (x) { return RE_PD.test(x) || /\bgu(ia|ai)s?(?![a-z])|compro/i.test(x); };
+    var c = t.replace(/^.*\)/, ' ');
     if (c !== t && (marca(c) || !marca(t))) t = c;
     var a = t.replace(/\([^()]*$/, ' '); if (marca(a) || !marca(t)) t = a;
     return t.replace(/[()]/g, ' ').replace(/\s+/g, ' ');
@@ -58,9 +61,9 @@
     t = t.replace(/v[ií]nc[a-zí]*[^a-z\d]{0,4}\d(?!\d)/gi, ' ');
     var mc = /(?:^|\D)(0[1-9]|1[0-3])\s*[-\/.]?\s*(20\d{2})(?!\d)/.exec(t);
     if (mc) r.comp = mc[1] + '/' + mc[2];
-    var resto = mc ? t.slice(mc.index + mc[0].length) : t, V = '(\\d{1,3}(?:\\.\\d{3})+|\\d+)[.,](\\d{1,2})(?!\\d)';
+    var resto = mc ? t.slice(mc.index + mc[0].length) : t, V = '(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2})\\d?|\\.(\\d{1,2}))(?!\\d)';
     var mv = new RegExp('R\\$\\s*' + V).exec(resto) || new RegExp(V).exec(resto);
-    if (mv) r.valor = mv[1].replace(/\./g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + (mv[2] + '0').slice(0, 2);
+    if (mv) r.valor = mv[1].replace(/\./g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + ((mv[2] || mv[3]) + '0').slice(0, 2);
     return r;
   }
   function pessoaDe(nome) {
